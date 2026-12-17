@@ -77,6 +77,14 @@ class Model
     protected $sortName = '_sort';
 
     /**
+     * Types accepted in the "cast" key of the sort parameter, used as CAST(column AS <type>).
+     * Add an entry, in upper case (e.g. in app/Admin/bootstrap.php), only for a fixed type used by sortable($cast).
+     *
+     * @var string[]
+     */
+    public static $sortCastTypes = ['SIGNED', 'UNSIGNED', 'CHAR', 'DATE', 'DATETIME', 'DECIMAL'];
+
+    /**
      * Collection callback.
      *
      * @var \Closure
@@ -515,15 +523,14 @@ class Model
      */
     protected function setSort()
     {
-        $this->sort = \request($this->sortName, []);
-        if (!is_array($this->sort)) {
+        $this->sort = static::normalizeSort(\request($this->sortName, []));
+        if ($this->sort === null) {
+            $this->sort = [];
+
             return;
         }
 
-        $columnName = $this->sort['column'] ?? null;
-        if ($columnName === null || empty($this->sort['type'])) {
-            return;
-        }
+        $columnName = $this->sort['column'];
 
         $columnNameContainsDots = Str::contains($columnName, '.');
         $isRelation = $this->queries->contains(function ($query) use ($columnName) {
@@ -562,6 +569,48 @@ class Model
                 'arguments' => $arguments,
             ]);
         }
+    }
+
+    /**
+     * Validate the sort parameter of the request.
+     *
+     * The column, type and cast values end up in raw SQL (orderByRaw / JSON_EXTRACT) and in HTML,
+     * so anything other than a plain column name, "asc" / "desc" and a known cast type is rejected.
+     *
+     * @internal used by Grid\Model and Grid\Column\Sorter
+     *
+     * @param mixed $sort
+     *
+     * @return array|null ['column' => string, 'type' => 'asc'|'desc'(, 'cast' => string)], or null when invalid
+     */
+    public static function normalizeSort($sort)
+    {
+        if (!is_array($sort)) {
+            return null;
+        }
+
+        $column = $sort['column'] ?? null;
+        if (!is_string($column) || !preg_match('/\A[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*\z/', $column)) {
+            return null;
+        }
+
+        $type = is_string($sort['type'] ?? null) ? strtolower($sort['type']) : null;
+        if (!in_array($type, ['asc', 'desc'], true)) {
+            return null;
+        }
+
+        $normalized = ['column' => $column, 'type' => $type];
+
+        $cast = $sort['cast'] ?? null;
+        if ($cast !== null && $cast !== '') {
+            $cast = is_string($cast) ? strtoupper($cast) : null;
+            if (!in_array($cast, static::$sortCastTypes, true)) {
+                return null;
+            }
+            $normalized['cast'] = $cast;
+        }
+
+        return $normalized;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Arcplg\Admin\Grid\Column;
 
+use Arcplg\Admin\Grid\Model;
 use Illuminate\Contracts\Support\Renderable;
 
 class Sorter implements Renderable
@@ -51,13 +52,14 @@ class Sorter implements Renderable
      */
     protected function isSorted()
     {
-        $this->sort = \request()->input($this->sortName);
+        // The sort parameter is validated before use: its type is printed into the icon class.
+        $this->sort = Model::normalizeSort(\request()->input($this->sortName));
 
         if (empty($this->sort)) {
             return false;
         }
 
-        return isset($this->sort['column']) && $this->sort['column'] == $this->columnName;
+        return $this->sort['column'] === (string) $this->columnName;
     }
 
     /**
