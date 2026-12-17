@@ -66,6 +66,8 @@ class GridSortTest extends TestCase
             'cast with SET' => [['column' => '1', 'type' => 'asc', 'cast' => "SIGNED), concat(CASE WHEN (1=1) THEN id END, ''); SET @a=1; --"], 'SET @a'],
             'json column'   => [['column' => "data.a')), (SELECT 1) -- ", 'type' => 'asc'], 'SELECT 1'],
             'type'          => [['column' => 'id', 'type' => 'asc, (SELECT 1)'], 'SELECT 1'],
+            // With a cast the type goes into orderByRaw() instead of the direction check of orderBy().
+            'type with cast' => [['column' => 'id', 'type' => 'asc, (SELECT 1)', 'cast' => 'SIGNED'], 'SELECT 1'],
         ];
     }
 
